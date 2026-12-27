@@ -1,5 +1,17 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Cache-Control" content="no-cache"><title>事務センター</title></head><body style="font-family:sans-serif;padding:24px"><p id="m">事務センターへ移動しています…</p><p><a id="a" href="#">開かないときはここを押してください</a></p>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Cache-Control" content="no-cache"><title>事務センター</title></head><body style="font-family:sans-serif;padding:24px"><p id="m">事務センターへ移動しています…</p><p id="s" style="color:#666;font-size:14px"></p><p><a id="a" href="#">開かないときはここを押してください</a></p>
 <script>
 // 住所は u.txt から毎回読み直す（ページが古く残っても最新の住所に飛ぶ）
-fetch('u.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(u=>{u=u.trim();document.getElementById('a').href=u+'/';location.replace(u+'/'+location.search)}).catch(()=>{document.getElementById('m').textContent='読み込みに失敗しました。もう一度開いてください。'});
+// 12/27 つなぎ道（cloudflare）が切れている間（530・502・つながらない）はエラー画面へ飛ばさず、10秒ごとに開き直す
+// 判定：事務センターの /api/hi を link(prefetch) と object で読む → どちらかが load なら開ける、両方 error（530・502・つながらない）なら待つ。前に一度でも load できた端末でだけ「待つ」（判定が効かない端末は今まで通りすぐ飛ぶ）
+var WAIT=10, tries=0, t0=Date.now();
+var M=document.getElementById('m'), S=document.getElementById('s'), A=document.getElementById('a');
+function lsGet(){try{return localStorage.getItem('probeOK')==='1'}catch(e){return false}}
+function lsSet(){try{localStorage.setItem('probeOK','1')}catch(e){}}
+function go(u){location.replace(u+'/'+location.search)}
+function probe(u,cb){var left=2,done=false,es=[];function fin(ok){if(done)return;if(ok||--left<=0){done=true;clearTimeout(tm);es.forEach(function(e){e.remove()});cb(ok)}}var tm=setTimeout(function(){left=0;fin(false)},8000);[['link','href'],['object','data']].forEach(function(x){var e=document.createElement(x[0]);if(x[0]==='link')e.rel='prefetch';else{e.type='text/plain';e.style.cssText='position:absolute;width:0;height:0;visibility:hidden'}var ok1=false,dn=false;e.onload=function(){if(dn)return;dn=true;fin(true)};e.onerror=function(){if(dn)return;dn=true;fin(false)};e[x[1]]=u+'/api/hi?probe='+x[0]+Date.now();document.body.appendChild(e);es.push(e)})}
+function reach(u,cb){var c=new AbortController(),tm=setTimeout(function(){c.abort()},8000);fetch(u+'/?probe='+Date.now(),{mode:'no-cors',cache:'no-store',signal:c.signal}).then(function(){clearTimeout(tm);cb(true)},function(){clearTimeout(tm);cb(false)})}
+function waitAgain(){tries++;var n=WAIT;M.textContent='つなぎ直し中です。自動で開き直します';var mins=Math.floor((Date.now()-t0)/60000);(function tick(){S.textContent=(mins>=3?'まだつながりません（Macが止まっているかもしれません）・':'')+n+'秒後にもう一度ためします（'+tries+'回目）';if(n--<=0){S.textContent='ためしています…';start();return}setTimeout(tick,1000)})()}
+function check(u){A.href=u+'/'+location.search;probe(u,function(ok){if(ok){lsSet();go(u);return}if(lsGet()){waitAgain();return}reach(u,function(r){if(r)go(u);else waitAgain()})})}
+function start(){fetch('u.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(u){check(u.trim())}).catch(function(){waitAgain()})}
+start();
 </script></body></html>
